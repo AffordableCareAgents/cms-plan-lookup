@@ -1,0 +1,60 @@
+name: Monthly CMS landscape refresh
+
+on:
+  schedule:
+    - cron: '0 11 1 * *'   # 1st of each month, 11:00 UTC (6 AM ET)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if the CMS release has not changed'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/**']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: update
+        if: github.event_name != 'push'
+        run: python scripts/update.py ${{ inputs.force && '--force' || '' }}
+      - name: Commit refreshed data
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data
+          if git diff --cached --quiet; then echo "Nothing to commit"; else
+            git commit -m "CMS landscape refresh: release ${{ steps.update.outputs.release }} (changed=${{ steps.update.outputs.changed }})"
+            git push
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: refresh
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

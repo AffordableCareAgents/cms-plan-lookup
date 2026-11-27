@@ -1,0 +1,20 @@
+{
+ "release": "202611",
+ "cms_updated": "11/01/2026",
+ "rows": 130315,
+ "states": 56,
+ "plan_state_records": 6373,
+ "zips": 33791,
+ "source_url": "https://www.cms.gov/files/zip/cy2027-landscape-202611.zip",
+ "built": "2026-11-20",
+ "history": [
+  {
+   "release": "202611",
+   "cms_updated": "11/01/2026",
+   "built": "2026-11-20",
+   "previous": null
+  }
+ ],
+ "checked": "11/20/2026",
+ "source_page": "https://www.cms.gov/medicare/coverage/prescription-drug-coverage"
+}

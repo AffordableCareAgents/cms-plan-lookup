@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 Medicare Plan Lookup by ZIP | Affordable Care Agents Broker Portal</title>
+<meta name="description" content="Search every CMS-approved 2027 Medicare Advantage, SNP, Cost and Part D plan by ZIP code, sourced directly from the CMS CY2027 Landscape file.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7l8-4z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 12l2 2 4-4"/></svg>
+      <div>
+        <div class="brand-name">2027 Medicare Plan Lookup</div>
+        <div class="brand-sub">Affordable Care Agents · Broker Portal</div>
+      </div>
+    </div>
+    <a class="source-pill" href="https://www.cms.gov/medicare/coverage/prescription-drug-coverage" target="_blank" rel="noopener" data-testid="link-cms-source">
+      <span class="dot"></span> CMS CY2027 Landscape · <span id="meta-pill">data updated 11/01/2026</span>
+    </a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="search-card" aria-labelledby="search-h">
+    <h1 id="search-h">Every CMS-approved 2027 plan in a ZIP code</h1>
+    <p class="lede">Medicare Advantage, MA-PD, Special Needs, Cost and stand-alone Part D plans, read directly from the official CMS landscape file. Use it to spot plans your quoting tool isn't showing.</p>
+    <form id="zip-form" class="search-row" autocomplete="off">
+      <label for="zip" class="sr-only">ZIP code</label>
+      <input id="zip" name="zip" inputmode="numeric" pattern="\d{5}" maxlength="5" placeholder="ZIP code, e.g. 11230" data-testid="input-zip">
+      <button type="submit" class="btn primary" data-testid="button-search">Search plans</button>
+      <span class="or">or browse</span>
+      <label for="state" class="sr-only">State</label>
+      <select id="state" data-testid="select-state"><option value="">State</option></select>
+      <label for="county" class="sr-only">County</label>
+      <select id="county" disabled data-testid="select-county"><option value="">County</option></select>
+    </form>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div id="county-chips" class="chips" hidden></div>
+  </section>
+
+  <section id="results" hidden>
+    <div class="area-head">
+      <div>
+        <div class="eyebrow" id="area-eyebrow"></div>
+        <h2 id="area-title"></h2>
+      </div>
+      <div class="area-actions">
+        <a id="mgov-link" class="btn ghost" target="_blank" rel="noopener" data-testid="link-medicare-gov">Cross-check on Medicare.gov</a>
+        <button id="export" class="btn ghost" data-testid="button-export">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="tabs" role="tablist" id="tabs"></div>
+
+    <div class="filters">
+      <input id="q" type="search" placeholder="Filter by plan, carrier or plan ID" data-testid="input-filter">
+      <select id="carrier" data-testid="select-carrier"><option value="">All carriers</option></select>
+      <select id="snp" data-testid="select-snp">
+        <option value="">Any SNP status</option><option value="none">Non-SNP only</option>
+        <option value="Dual-Eligible">D-SNP</option><option value="Chronic or Disabling Condition">C-SNP</option><option value="Institutional">I-SNP</option>
+      </select>
+      <select id="minstar" data-testid="select-stars">
+        <option value="">Any star rating</option><option value="3">3+ stars</option><option value="3.5">3.5+ stars</option><option value="4">4+ stars</option><option value="4.5">4.5+ stars</option>
+      </select>
+      <label class="check"><input type="checkbox" id="zero" data-testid="check-zero"> $0 premium</label>
+      <label class="check"><input type="checkbox" id="newonly" data-testid="check-new"> New for 2027</label>
+      <select id="sort" data-testid="select-sort">
+        <option value="carrier">Sort: Carrier</option><option value="prem">Sort: Premium (low)</option>
+        <option value="star">Sort: Star rating (high)</option><option value="moop">Sort: MOOP (low)</option><option value="name">Sort: Plan name</option>
+      </select>
+    </div>
+
+    <div class="count-line" id="count-line"></div>
+    <div class="table-wrap">
+      <table class="plans" id="plans">
+        <thead><tr>
+          <th>Plan</th><th>Type</th><th class="num">Monthly premium</th><th class="num">Part D deductible</th><th class="num">In-network MOOP</th><th class="num">Stars</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <section class="changes" id="changes"></section>
+  </section>
+
+  <section class="notes" aria-labelledby="notes-h">
+    <h2 id="notes-h">About this data</h2>
+    <div class="notes-grid">
+      <div>
+        <h3>Source</h3>
+        <p>Plan data comes straight from the <a href="https://www.cms.gov/medicare/coverage/prescription-drug-coverage" target="_blank" rel="noopener">CMS CY2027 Medicare Advantage and Part D Landscape file</a> (<span id="meta-src">release 202611, data last updated 11/01/2026</span>; <span id="meta-check">checked monthly</span>). The 2026 comparison uses the CMS CY2026 Landscape file (202609). Nothing is edited, filtered by carrier or hidden.</p>
+      </div>
+      <div>
+        <h3>ZIP to county</h3>
+        <p>CMS publishes plans by county. ZIPs are mapped to counties with the <a href="https://www.census.gov/geographies/reference-files/time-series/geo/relationship-files.2020.html" target="_blank" rel="noopener">U.S. Census 2020 ZCTA-to-county relationship file</a>. When a ZIP crosses county lines, choose the beneficiary's county. PO-box-only ZIPs may not map; browse by state and county instead.</p>
+      </div>
+      <div>
+        <h3>What's not included</h3>
+        <p>CMS leaves employer group plans (Plan ID 800+), Part B-only plans, national PACE and Medicare Supplement (Medigap) out of the landscape file. Commission and contracting status don't come from CMS either. Check those against your carrier contracts and RTS report.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <span>Built for Affordable Care Agents brokers. Confirm plan details and benefits on <a href="https://www.medicare.gov/plan-compare/" target="_blank" rel="noopener">Medicare Plan Finder</a> before enrolling.</span>
+</footer>
+
+<div id="drawer" class="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  <div class="drawer-panel">
+    <button class="drawer-close" id="drawer-close" aria-label="Close" data-testid="button-close-drawer">×</button>
+    <div id="drawer-body"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -5,46 +5,82 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2027 Medicare Plan Lookup by ZIP | Affordable Care Agents Broker Portal</title>
 <meta name="description" content="Search every CMS-approved 2027 Medicare Advantage, SNP, Cost and Part D plan by ZIP code, sourced directly from the CMS CY2027 Landscape file.">
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap topbar-inner">
+<header class="hero">
+  <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+  <div class="gridlines" aria-hidden="true"></div>
+  <nav class="wrap topbar">
     <div class="brand">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7l8-4z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 12l2 2 4-4"/></svg>
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7l8-4z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg></span>
       <div>
-        <div class="brand-name">2027 Medicare Plan Lookup</div>
+        <div class="brand-name">Plan Lookup <span>2027</span></div>
         <div class="brand-sub">Affordable Care Agents · Broker Portal</div>
       </div>
     </div>
     <a class="source-pill" href="https://www.cms.gov/medicare/coverage/prescription-drug-coverage" target="_blank" rel="noopener" data-testid="link-cms-source">
-      <span class="dot"></span> CMS CY2027 Landscape · <span id="meta-pill">data updated 11/01/2026</span>
+      <span class="dot"></span><span class="pill-k">CMS CY2027 Landscape</span><span class="pill-sep"></span><span id="meta-pill">data updated 11/01/2026</span>
     </a>
+  </nav>
+
+  <div class="wrap hero-body">
+   <div class="hero-main">
+    <p class="kicker">Straight from CMS · Nothing filtered or hidden</p>
+    <h1 id="search-h">Every 2027 Medicare plan.<br><em>Any ZIP code.</em></h1>
+    <p class="lede">Medicare Advantage, MA-PD, Special Needs, Cost and stand-alone Part D plans, read directly from the official CMS landscape file. Use it to spot plans your quoting tool isn't showing.</p>
+
+    <form id="zip-form" class="search" autocomplete="off" aria-labelledby="search-h">
+      <div class="zipbox">
+        <svg class="zip-ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <label for="zip" class="sr-only">ZIP code</label>
+        <input id="zip" name="zip" inputmode="numeric" pattern="\d{5}" maxlength="5" placeholder="Enter a ZIP code" data-testid="input-zip">
+        <button type="submit" class="btn primary" data-testid="button-search">Search plans <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="browse">
+        <span class="or">or browse</span>
+        <label for="state" class="sr-only">State</label>
+        <select id="state" data-testid="select-state"><option value="">State</option></select>
+        <label for="county" class="sr-only">County</label>
+        <select id="county" disabled data-testid="select-county"><option value="">County</option></select>
+      </div>
+    </form>
+    <div class="try" id="try"><span>Try</span>
+      <button type="button" class="try-z" data-z="11230">11230 <small>Brooklyn</small></button>
+      <button type="button" class="try-z" data-z="33444">33444 <small>Delray Beach</small></button>
+      <button type="button" class="try-z" data-z="90210">90210 <small>Los Angeles</small></button>
+      <button type="button" class="try-z" data-z="60614">60614 <small>Chicago</small></button>
+    </div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div id="county-chips" class="chips" hidden></div>
+   </div>
+
+    <aside class="how" aria-label="How the data stays current">
+      <div class="how-h">How it stays current</div>
+      <ol>
+        <li><span class="how-n">1</span><div><b>CMS publishes</b><p>CMS posts the CY2027 Medicare Advantage and Part D Landscape file, the official list of every approved plan by county.</p></div></li>
+        <li><span class="how-n">2</span><div><b>Checked every month</b><p>On the 1st of each month the portal checks CMS for a newer release and rebuilds automatically.</p></div></li>
+        <li><span class="how-n">3</span><div><b>You search by ZIP</b><p>ZIPs map to counties with Census data, so you see every plan a beneficiary can enroll in.</p></div></li>
+      </ol>
+      <div class="how-foot" id="meta-check-hero">Last checked against CMS · <span id="hero-checked">—</span></div>
+    </aside>
+
+    <dl class="stats">
+      <div><dt>Plan records</dt><dd id="st-plans">6,373</dd></div>
+      <div><dt>ZIP codes mapped</dt><dd id="st-zips">33,791</dd></div>
+      <div><dt>States &amp; territories</dt><dd id="st-states">56</dd></div>
+      <div><dt>CMS release</dt><dd id="st-rel">202611</dd></div>
+    </dl>
   </div>
 </header>
 
 <main class="wrap">
-  <section class="search-card" aria-labelledby="search-h">
-    <h1 id="search-h">Every CMS-approved 2027 plan in a ZIP code</h1>
-    <p class="lede">Medicare Advantage, MA-PD, Special Needs, Cost and stand-alone Part D plans, read directly from the official CMS landscape file. Use it to spot plans your quoting tool isn't showing.</p>
-    <form id="zip-form" class="search-row" autocomplete="off">
-      <label for="zip" class="sr-only">ZIP code</label>
-      <input id="zip" name="zip" inputmode="numeric" pattern="\d{5}" maxlength="5" placeholder="ZIP code, e.g. 11230" data-testid="input-zip">
-      <button type="submit" class="btn primary" data-testid="button-search">Search plans</button>
-      <span class="or">or browse</span>
-      <label for="state" class="sr-only">State</label>
-      <select id="state" data-testid="select-state"><option value="">State</option></select>
-      <label for="county" class="sr-only">County</label>
-      <select id="county" disabled data-testid="select-county"><option value="">County</option></select>
-    </form>
-    <div id="msg" class="msg" role="status" aria-live="polite"></div>
-    <div id="county-chips" class="chips" hidden></div>
-  </section>
-
   <section id="results" hidden>
     <div class="area-head">
       <div>

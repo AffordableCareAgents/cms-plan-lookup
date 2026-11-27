@@ -25,7 +25,15 @@
     $('#meta-pill').textContent = 'data updated ' + m.cms_updated;
     $('#meta-src').textContent = `release ${m.release}, data last updated ${m.cms_updated}`;
     $('#meta-check').textContent = 'last checked against CMS ' + m.checked;
+    $('#hero-checked').textContent = m.checked;
+    const n = v => v == null ? null : Number(v).toLocaleString('en-US');
+    if (m.plan_state_records) $('#st-plans').textContent = n(m.plan_state_records);
+    if (m.zips) $('#st-zips').textContent = n(m.zips);
+    if (m.states) $('#st-states').textContent = m.states;
+    if (m.release) $('#st-rel').textContent = m.release;
   }).catch(() => {});
+
+  document.querySelectorAll('.try-z').forEach(b => b.onclick = () => { $('#zip').value = b.dataset.z; $('#zip-form').requestSubmit(); });
 
   // State / county browse
   load('counties.json').then(idx => {
@@ -92,6 +100,14 @@
     $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  const ic = d => `<svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+  const KICON = [
+    ic('M4 6h16M4 12h16M4 18h10'), ic('M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7l8-4z'), ic('M9 3h6v4l3 3v11H6V10l3-3V3z'),
+    ic('M3 21V9l9-6 9 6v12M9 21v-6h6v6'), ic('M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6'), ic('M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'),
+  ];
+  const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  const avatar = p => { const w = (p.parent || p.org || '').replace(/[^A-Za-z ]/g, '').trim().split(/\s+/).filter(Boolean); if (!w.length) w.push('?'); const t = (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ''))).toUpperCase(); return `<span class="av" style="--h:${hue(p.parent || '')}" aria-hidden="true">${esc(t)}</span>`; };
+
   function kpis() {
     const r = S.rows, ma = r.filter(p => p.cat !== 'PDP');
     const zero = ma.filter(p => p.prem === 0).length;
@@ -102,7 +118,7 @@
     $('#kpis').innerHTML = [
       [r.length, 'Total plans'], [ma.length, 'Medicare Advantage & SNP'], [r.length - ma.length, 'Stand-alone Part D'],
       [carriers, 'Parent organizations'], [zero, '$0-premium MA plans'], [nw, 'New IDs vs 2026'],
-    ].map(([v, k], i) => `<div class="kpi" data-testid="kpi-${i}"><div class="v">${v}</div><div class="k">${k}${i === 3 ? '' : ''}</div></div>`).join('') ;
+    ].map(([v, k], i) => `<div class="kpi k${i}" data-testid="kpi-${i}"><span class="kpi-ic" aria-hidden="true">${KICON[i]}</span><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
     $('#kpis').title = 'Average overall star rating (MA): ' + avg;
   }
 
@@ -143,7 +159,7 @@
     if (typeof v === 'number') {
       const pr = p.prior && typeof p.prior[4] === 'number' ? p.prior[4] : null;
       const d = pr != null && pr !== v ? `<span class="delta ${v > pr ? 'down' : 'up'}">${v > pr ? '▲' : '▼'} from ${pr}</span>` : '';
-      return `<span class="s">★</span> ${v.toFixed(1)}${d}`;
+      return `<span class="starbar" style="--v:${v / 5 * 100}%" aria-hidden="true"></span><span class="sv">${v.toFixed(1)}</span>${d}`;
     }
     return `<span class="b mute">${esc(v || 'Not rated')}</span>`;
   }
@@ -164,9 +180,9 @@
     $('#count-line').textContent = `Showing ${r.length} of ${S.rows.length} plans · click a row for full CMS details`;
     $('#plans tbody').innerHTML = r.length ? r.map((p, i) => `
       <tr data-i="${i}" data-testid="row-plan-${p.id}" tabindex="0">
-        <td><div class="pname">${esc(p.name)}</div><div class="porg">${esc(p.org)} · ${esc(p.parent)}</div><div class="pid">${p.id.replace(/_/g, '-')}</div>${badges(p)}</td>
-        <td data-l="Type">${esc(p.type)}</td>
-        <td class="num" data-l="Premium">${fmt$(p.prem)}${p.prior ? delta(p.prem, p.prior[3]) : ''}</td>
+        <td><div class="pcell">${avatar(p)}<div><div class="pname">${esc(p.name)}</div><div class="porg">${esc(p.org)} · ${esc(p.parent)}</div><div class="pid">${p.id.replace(/_/g, '-')}</div>${badges(p)}</div></div></td>
+        <td data-l="Type"><span class="type">${esc(p.type)}</span></td>
+        <td class="num" data-l="Premium">${p.prem === 0 ? '<span class="zero">$0</span>' : `<span class="prem">${fmt$(p.prem)}</span>`}${p.prior ? delta(p.prem, p.prior[3]) : ''}</td>
         <td class="num" data-l="Part D deductible">${p.partd === 'Yes' ? fmt$(p.ded) : '—'}</td>
         <td class="num" data-l="MOOP">${esc(p.moop ? p.moop.replace(/\.00$/, '') : '—')}</td>
         <td class="num stars" data-l="Stars">${starCell(p)}</td>

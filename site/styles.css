@@ -33,7 +33,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,tr
 .gridlines{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 30%,transparent 80%)}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:20px;padding-bottom:20px;flex-wrap:wrap}
 .brand{display:flex;gap:12px;align-items:center}
-.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--orange),#ffb36b);color:#1a0d02;box-shadow:0 6px 18px -6px rgba(240,124,42,.8)}
+.mark{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px}
+.mark img{width:44px;height:auto;display:block;filter:drop-shadow(0 6px 14px rgba(240,124,42,.45))}
 .brand-name{font-family:var(--display);font-weight:800;font-size:18px;letter-spacing:-.01em;color:#fff}
 .brand-name span{color:var(--orange-2)}
 .brand-sub{font-size:12.5px;color:#9fb1c7}

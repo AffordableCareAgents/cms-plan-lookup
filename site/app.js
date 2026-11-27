@@ -8,6 +8,8 @@
   const moopNum = m => { if (!m) return null; const n = parseFloat(String(m).replace(/[$,]/g, '')); return isNaN(n) ? null : n; };
   const starOf = p => p.cat === 'PDP' ? p.starD : p.star;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const REQUEST_URL = 'https://affordablecareagents.com/request-a-call/';
+  const requestUrl = p => REQUEST_URL + '?' + new URLSearchParams({ plan_id: p.id.replace(/_/g, '-'), plan_name: p.name || '', zip: S.zip || '', county: S.county || '', state: S.st || '' }).toString();
   const mgovPlan = id => { const [c, p, s] = id.split('_'); return `https://www.medicare.gov/plan-compare/#/plan-details/2027-${c}-${p}-${s}?year=2027&lang=en`; };
   const TABS = [
     ['all', 'All plans', () => true],
@@ -186,7 +188,7 @@
         <td class="num" data-l="Part D deductible">${p.partd === 'Yes' ? fmt$(p.ded) : '—'}</td>
         <td class="num" data-l="MOOP">${esc(p.moop ? p.moop.replace(/\.00$/, '') : '—')}</td>
         <td class="num stars" data-l="Stars">${starCell(p)}</td>
-        <td class="num"><a class="go" href="${mgovPlan(p.id)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" data-testid="link-plan-${p.id}">Medicare.gov ↗</a></td>
+        <td class="num"><a class="go" href="${requestUrl(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" data-testid="link-plan-${p.id}">Get benefits ↗</a></td>
       </tr>`).join('') : '<tr><td colspan="7"><div class="empty">No plans match these filters.</div></td></tr>';
     $('#plans tbody').querySelectorAll('tr[data-i]').forEach(tr => {
       const open = () => drawer(S.view[+tr.dataset.i]);
@@ -225,7 +227,7 @@
     ];
     $('#drawer-body').innerHTML = `<div class="eyebrow">${esc(S.county)}, ${S.st}</div><h3 id="drawer-title">${esc(p.name)}</h3><div class="porg">${esc(p.org)}</div>${badges(p)}
       <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-      <a class="btn primary" href="${mgovPlan(p.id)}" target="_blank" rel="noopener" data-testid="link-drawer-mgov">View benefits on Medicare.gov ↗</a>
+      <a class="btn primary" href="${requestUrl(p)}" target="_blank" rel="noopener" data-testid="link-drawer-request">Get full benefits: request a call ↗</a>
       <p class="porg" style="margin-top:14px">Source: CMS CY2027 Landscape file, release ${esc(S.meta?.release||'202611')}. Commission and RTS status aren't part of CMS data.</p>`;
     $('#drawer').hidden = false; $('#drawer-close').focus();
   }

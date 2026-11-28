@@ -98,8 +98,54 @@
     if (!matched || !(data.counties[county] || []).length) msg(`CMS lists no Medicare Advantage plans in ${county}, ${st} for 2027. Stand-alone Part D plans below are statewide.`);
     else if (!zip) msg('');
     S.tab = 'all';
-    kpis(); tabs(); render(); changes();
+    kpis(); tabs(); render(); medigap(); changes();
     $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+
+  // Medicare Supplement (Medigap): standardized plan benefits from CMS/Medicare.gov "Compare Medigap Plan Benefits"
+  const MG_PLANS = ['A', 'B', 'C', 'D', 'F', 'G', 'K', 'L', 'M', 'N'];
+  const Y = '100%', X = '';
+  const MG_ROWS = [
+    ['Part A coinsurance + 365 extra hospital days', [Y, Y, Y, Y, Y, Y, Y, Y, Y, Y]],
+    ['Part B coinsurance or copayment', [Y, Y, Y, Y, Y, Y, '50%', '75%', Y, Y + '*']],
+    ['Blood (first 3 pints)', [Y, Y, Y, Y, Y, Y, '50%', '75%', Y, Y]],
+    ['Part A hospice coinsurance', [Y, Y, Y, Y, Y, Y, '50%', '75%', Y, Y]],
+    ['Skilled nursing facility coinsurance', [X, X, Y, Y, Y, Y, '50%', '75%', Y, Y]],
+    ['Part A deductible', [X, Y, Y, Y, Y, Y, '50%', '75%', '50%', Y]],
+    ['Part B deductible ($292 in 2027)', [X, X, Y, X, Y, X, X, X, X, X]],
+    ['Part B excess charge', [X, X, X, X, Y, Y, X, X, X, X]],
+    ['Foreign travel emergency', [X, X, '80%', '80%', '80%', '80%', X, X, '80%', '80%']],
+    ['2027 out-of-pocket limit', ['—', '—', '—', '—', '—', '—', '$8,360', '$4,180', '—', '—']],
+  ];
+  const MG_STATE = {
+    MA: 'Massachusetts uses its own standardized Medigap plans (Core and Supplement 1A), not the lettered plans below.',
+    MN: 'Minnesota uses its own standardized Medigap plans (Basic and Extended Basic), not the lettered plans below.',
+    WI: 'Wisconsin uses its own standardized Medigap plans (Basic plus optional riders), not the lettered plans below.',
+  };
+  const MGOV_MEDIGAP = 'https://www.medicare.gov/medigap-supplemental-insurance-plans/';
+  const mgCell = v => v === Y ? '<span class="mg-y" aria-label="Covers 100%">✓</span>' : v === '' ? '<span class="mg-n" aria-label="Not covered">—</span>' : `<span class="mg-p">${esc(v)}</span>`;
+  function medigap() {
+    const st = S.st, name = S.data?.name || st;
+    const req = letter => REQUEST_URL + '?' + new URLSearchParams({ plan_id: 'MEDIGAP' + (letter ? '-' + letter : ''), plan_name: letter ? `Medicare Supplement Plan ${letter}` : 'Medicare Supplement (Medigap) quote', zip: S.zip || '', county: S.county || '', state: st || '' }).toString();
+    const note = MG_STATE[st] ? `<div class="mg-alert">${esc(MG_STATE[st])} Ask a specialist or check Medicare.gov for ${esc(name)} options.</div>` : '';
+    $('#medigap').innerHTML = `
+      <div class="mg-head">
+        <div><div class="eyebrow">Medicare Supplement · ${esc(name)}</div>
+        <h3 id="medigap-h">Medigap plans</h3>
+        <p class="sub">Medigap plans are sold by private insurers and regulated by each state, so CMS doesn't publish them in the landscape file. Benefits are standardized by plan letter (below); only the premium differs by insurer, age and ZIP.</p></div>
+        <div class="mg-cta">
+          <a class="btn primary" href="${req('')}" target="_blank" rel="noopener" data-testid="link-medigap-request">Get Medigap quotes: connect with a specialist ↗</a>
+          <a class="btn ghost" href="${MGOV_MEDIGAP}" target="_blank" rel="noopener" data-testid="link-medigap-mgov">See insurers on Medicare.gov ↗</a>
+        </div>
+      </div>
+      ${note}
+      <div class="table-wrap mg-wrap"><table class="mg-table">
+        <thead><tr><th>Benefit</th>${MG_PLANS.map(l => `<th class="num">Plan ${l}${l === 'C' || l === 'F' ? '<sup>†</sup>' : ''}</th>`).join('')}</tr></thead>
+        <tbody>${MG_ROWS.map(([b, v]) => `<tr><td>${esc(b)}</td>${v.map(x => `<td class="num">${mgCell(x)}</td>`).join('')}</tr>`).join('')}
+        <tr class="mg-actions"><td>Quote this plan</td>${MG_PLANS.map(l => `<td class="num"><a class="go" href="${req(l)}" target="_blank" rel="noopener" data-testid="link-medigap-${l}">Plan ${l}</a></td>`).join('')}</tr></tbody>
+      </table></div>
+      <p class="mg-fn">† Plans C and F can only be bought by people first eligible for Medicare before January 1, 2020. * Plan N may charge up to $20 for some office visits and up to $50 for ER visits that don't lead to admission. High-deductible F and G (in some states) pay after $3,050 in 2027 costs. K and L pay 100% after the yearly limit and Part B deductible. Source: <a href="https://www.medicare.gov/health-drug-plans/medigap/basics/compare-plan-benefits" target="_blank" rel="noopener">Medicare.gov, Compare Medigap Plan Benefits</a>.</p>`;
   }
 
   const ic = d => `<svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;

@@ -124,7 +124,7 @@
     WI: 'Wisconsin uses its own standardized Medigap plans (Basic plus optional riders), not the lettered plans below.',
   };
   const MGOV_MEDIGAP = 'https://www.medicare.gov/medigap-supplemental-insurance-plans/';
-  const mgCell = v => v === Y ? '<span class="mg-y" aria-label="Covers 100%">✓</span>' : v === '' ? '<span class="mg-n" aria-label="Not covered">—</span>' : `<span class="mg-p">${esc(v)}</span>`;
+  const mgCell = v => v === Y ? '<span class="mg-y" aria-label="Covers 100%">✓</span>' : (v === '' || v === '—') ? '<span class="mg-n" aria-label="Not covered">—</span>' : `<span class="mg-p">${esc(v)}</span>`;
   function medigap() {
     const st = S.st, name = S.data?.name || st;
     const req = letter => REQUEST_URL + '?' + new URLSearchParams({ plan_id: 'MEDIGAP' + (letter ? '-' + letter : ''), plan_name: letter ? `Medicare Supplement Plan ${letter}` : 'Medicare Supplement (Medigap) quote', zip: S.zip || '', county: S.county || '', state: st || '' }).toString();

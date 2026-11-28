@@ -230,3 +230,9 @@ dl.kv dd{font-weight:600;overflow-wrap:anywhere}
 @media (max-width:720px){.plans th:first-child{width:auto}}
 @media (max-width:720px){.hero h1 br{display:none}.kicker{font-size:11px;letter-spacing:.08em}}
 .tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+
+.pdp-choice{margin-top:4px}
+.pdp-q{font-weight:700;color:var(--ink);margin:0 0 10px;font-size:14px}
+.pdp-btns{display:flex;flex-wrap:wrap;gap:10px}
+.pdp-btns .btn{flex:1 1 220px;white-space:normal;text-align:center}
+button.go{background:#fff;font-family:inherit;cursor:pointer}

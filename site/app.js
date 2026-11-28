@@ -188,7 +188,7 @@
         <td class="num" data-l="Part D deductible">${p.partd === 'Yes' ? fmt$(p.ded) : '—'}</td>
         <td class="num" data-l="MOOP">${esc(p.moop ? p.moop.replace(/\.00$/, '') : '—')}</td>
         <td class="num stars" data-l="Stars">${starCell(p)}</td>
-        <td class="num"><a class="go" href="${requestUrl(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" data-testid="link-plan-${p.id}">Get benefits ↗</a></td>
+        <td class="num">${p.cat === 'PDP' ? `<button type="button" class="go" data-testid="link-plan-${p.id}">See options</button>` : `<a class="go" href="${requestUrl(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" data-testid="link-plan-${p.id}">Get benefits ↗</a>`}</td>
       </tr>`).join('') : '<tr><td colspan="7"><div class="empty">No plans match these filters.</div></td></tr>';
     $('#plans tbody').querySelectorAll('tr[data-i]').forEach(tr => {
       const open = () => drawer(S.view[+tr.dataset.i]);
@@ -227,7 +227,10 @@
     ];
     $('#drawer-body').innerHTML = `<div class="eyebrow">${esc(S.county)}, ${S.st}</div><h3 id="drawer-title">${esc(p.name)}</h3><div class="porg">${esc(p.org)}</div>${badges(p)}
       <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-      <a class="btn primary" href="${requestUrl(p)}" target="_blank" rel="noopener" data-testid="link-drawer-request">Get full benefits: request a call ↗</a>
+      ${p.cat === 'PDP' ? `<div class="pdp-choice"><p class="pdp-q">How would you like to continue?</p>
+        <div class="pdp-btns"><a class="btn primary" href="${requestUrl(p)}" target="_blank" rel="noopener" data-testid="link-drawer-request">Connect with a specialist ↗</a>
+        <a class="btn ghost" href="${mgovPlan(p.id)}" target="_blank" rel="noopener" data-testid="link-drawer-mgov">Continue to Medicare.gov ↗</a></div></div>`
+      : `<a class="btn primary" href="${requestUrl(p)}" target="_blank" rel="noopener" data-testid="link-drawer-request">Get full benefits: request a call ↗</a>`}
       <p class="porg" style="margin-top:14px">Source: CMS CY2027 Landscape file, release ${esc(S.meta?.release||'202611')}. Commission and RTS status aren't part of CMS data.</p>`;
     $('#drawer').hidden = false; $('#drawer-close').focus();
   }

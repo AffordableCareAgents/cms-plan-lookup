@@ -259,3 +259,36 @@ button.go{background:#fff;font-family:inherit;cursor:pointer}
 .mg-actions .go{padding:5px 8px}
 .mg-fn{font-size:12.5px;color:var(--ink-3);margin:12px 0 0;line-height:1.55}
 .mg-fn a{color:var(--navy)}
+
+/* ---------- extra-benefit strip (CMS PBP) ---------- */
+.plans tbody tr:has(+ .ben-row) td{border-bottom:none;padding-bottom:6px}
+.plans tr.ben-row td{padding:0 16px 16px}
+.plans tbody tr.ben-row:hover{background:transparent}
+.bstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-left:50px}
+.bt{--c:var(--navy);--cb:#eef3f9;background:var(--cb);border:1px solid color-mix(in srgb,var(--c) 18%,transparent);border-radius:var(--radius-sm);padding:8px 10px 9px;min-width:0}
+.bt-k{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+.bt-v{font-family:var(--display);font-weight:800;font-size:17px;line-height:1.2;margin-top:2px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bt-s{font-size:12px;line-height:1.35;color:var(--ink-2);margin-top:3px;overflow-wrap:anywhere}
+.bt.off{background:#f7f9fb;border-color:var(--line)}
+.bt.off .bt-v{font-family:var(--font);font-weight:600;font-size:13.5px;color:var(--ink-3)}
+.bt.off .bt-k{color:var(--ink-3)}
+.t-otc{--c:var(--orange-ink);--cb:var(--orange-bg)} .t-flex{--c:#4f46e5;--cb:#eef0fe} .t-den{--c:#0369a1;--cb:#e5f3fb}
+.t-vis{--c:var(--teal-ink);--cb:var(--teal-bg)} .t-rx{--c:#be185d;--cb:#fdecf4} .t-gb{--c:var(--green);--cb:var(--green-bg)}
+.ss{color:var(--amber);font-weight:700}
+.ben-note{font-size:12.5px;color:var(--ink-3);margin:10px 2px 0;line-height:1.5}
+.dh{font-family:var(--display);font-size:16px;font-weight:800;margin:22px 0 0;letter-spacing:-.01em}
+dl.kv.ben{margin-top:8px}
+dl.kv.ben dd{font-weight:500}
+table.rxt{width:100%;border-collapse:collapse;margin:8px 0 6px;font-size:14px}
+.rxt th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);text-align:left;padding:7px 0;border-bottom:1px solid var(--line)}
+.rxt td{padding:7px 0;border-bottom:1px solid var(--line-2)}
+.rxt .num{text-align:right}
+.rxt small{color:var(--ink-3)}
+.porg.fine{font-size:12.5px;margin-top:10px}
+@media (max-width:720px){
+  .plans tr:has(+ .ben-row){border-bottom:none;padding-bottom:4px}
+  .plans tr.ben-row{padding-top:0}
+  .plans tr.ben-row td{padding:4px 16px 4px}
+  .bstrip{margin-left:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bt-v{font-size:16px}
+}

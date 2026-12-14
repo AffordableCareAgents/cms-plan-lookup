@@ -109,9 +109,12 @@
       </select>
       <label class="check"><input type="checkbox" id="zero" data-testid="check-zero"> $0 premium</label>
       <label class="check"><input type="checkbox" id="newonly" data-testid="check-new"> New for 2027</label>
+      <label class="check"><input type="checkbox" id="hasotc" data-testid="check-otc"> Has OTC</label>
+      <label class="check"><input type="checkbox" id="hasflex" data-testid="check-flex"> Has flex card</label>
+      <label class="check"><input type="checkbox" id="hasgb" data-testid="check-giveback"> Part B giveback</label>
       <select id="sort" data-testid="select-sort">
         <option value="carrier">Sort: Carrier</option><option value="prem">Sort: Premium (low)</option>
-        <option value="star">Sort: Star rating (high)</option><option value="moop">Sort: MOOP (low)</option><option value="name">Sort: Plan name</option>
+        <option value="star">Sort: Star rating (high)</option><option value="moop">Sort: MOOP (low)</option><option value="otc">Sort: OTC (high)</option><option value="flex">Sort: Flex card (high)</option><option value="dental">Sort: Dental max (high)</option><option value="gb">Sort: Part B giveback (high)</option><option value="name">Sort: Plan name</option>
       </select>
     </div>
 
@@ -124,6 +127,8 @@
         <tbody></tbody>
       </table>
     </div>
+
+    <p class="ben-note" data-testid="text-benefit-note">OTC, flex card, dental, vision, Rx tier and giveback amounts come from the <a href="https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-advantagepart-d-contract-and-enrollment-data/benefits-data/pbp-benefits-2027" target="_blank" rel="noopener">CMS 2027 PBP Benefits file</a>. *If eligible: Special Supplemental Benefits for the Chronically Ill need a qualifying condition. Rx tiers show standard retail 30-day cost sharing for tiers 1–3. Confirm with the carrier's Summary of Benefits before quoting.</p>
 
     <section class="medigap" id="medigap" aria-labelledby="medigap-h" data-testid="section-medigap"></section>
 

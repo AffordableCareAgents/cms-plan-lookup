@@ -3,10 +3,13 @@
 1. Reads the CMS Prescription Drug Coverage page and finds the newest CY2027 landscape zip.
 2. If the release differs from site/data/meta.json (or --force), downloads it and rebuilds
    per-state JSON + the ZIP->county index.
-3. Always stamps the 'checked' date. Prior-year (CY2026) comparison files are static.
+3. Reads the CMS PBP Benefits page; when the PBP file changes (or the landscape was rebuilt), merges
+   extra-benefit highlights (OTC, flex allowance, dental, vision, Rx tiers, Part B giveback) into each plan as 'b'.
+   The validated PBP extract is cached in source/pbp_benefits.json so a landscape rebuild never loses it.
+4. Always stamps the 'checked' date. Prior-year (CY2026) comparison files are static.
 Fails loudly (non-zero exit) on any validation problem so a bad file never overwrites good data.
 """
-import collections, csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, zipfile
+import benefits, collections, csv, datetime, io, json, os, re, sys, unicodedata, urllib.request, zipfile
 
 YEAR = os.environ.get('PLAN_YEAR', '2027')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,6 +28,29 @@ def latest_zip():
         sys.exit(f'No CY{YEAR} landscape zip found on {PAGE}')
     rel = found[-1]
     return rel, f'https://www.cms.gov/files/zip/cy{YEAR}-landscape-{rel}.zip'
+
+PBP_PAGE = f'https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-advantagepart-d-contract-and-enrollment-data/benefits-data/pbp-benefits-{YEAR}'
+PBP_CACHE = os.path.join(ROOT, 'source', 'pbp_benefits.json')
+
+def pbp_zip():
+    html = get(PBP_PAGE).decode('utf-8', 'ignore')
+    found = sorted(set(re.findall(rf'/files/zip/pbp-benefits-{YEAR}[\w-]*\.zip', html)))
+    if not found:
+        sys.exit(f'No PBP {YEAR} zip found on {PBP_PAGE}')
+    return 'https://www.cms.gov' + found[-1]
+
+def apply_benefits(B):
+    hit = total = 0
+    for fn in sorted(os.listdir(OUT)):
+        if not re.fullmatch(r'[A-Z]{2}\.json', fn): continue
+        path = os.path.join(OUT, fn); d = json.load(open(path))
+        for pid, p in d['plans'].items():
+            total += 1
+            p.pop('b', None)
+            if pid in B: p['b'] = B[pid]; hit += 1
+        with open(path, 'w') as f:
+            json.dump(d, f, separators=(',', ':'))
+    return hit, total
 
 def money(v):
     v = (v or '').replace('$', '').replace(',', '').strip()
@@ -131,6 +157,28 @@ def main():
         meta.setdefault('history', []).append({'release': release, 'cms_updated': info['cms_updated'], 'built': meta['built'], 'previous': prev})
     else:
         print(f'No new CMS release (still {release})')
+    # --- extra benefits (CMS PBP) ---
+    pbp_url = pbp_zip()
+    pm = meta.get('pbp', {})
+    if True:  # monthly run: always re-read the PBP zip so a same-URL CMS correction is picked up
+        raw = get(pbp_url)
+        pinfo = benefits.info(raw)
+        if changed or force or pbp_url != pm.get('url') or pinfo != {k: pm.get(k) for k in pinfo} or not os.path.exists(PBP_CACHE):
+            print(f'Extracting benefits from {pbp_url}')
+            B = benefits.build(raw)
+            if len(B) < 3000:
+                sys.exit(f'Refusing to publish benefits: only {len(B)} plans in {pbp_url}')
+            os.makedirs(os.path.dirname(PBP_CACHE), exist_ok=True)
+            with open(PBP_CACHE, 'w') as f:
+                json.dump(B, f, separators=(',', ':'))
+            pm = dict(pinfo, url=pbp_url, plans=len(B), built=datetime.date.today().isoformat())
+            changed = True
+    B = json.load(open(PBP_CACHE))
+    hit, total = apply_benefits(B)
+    if total and hit / total < 0.5:
+        sys.exit(f'Refusing to publish: PBP benefits matched only {hit}/{total} plan records')
+    pm.update(matched=hit, records=total, page=PBP_PAGE)
+    meta['pbp'] = pm
     meta['checked'] = datetime.datetime.now(datetime.timezone.utc).strftime('%m/%d/%Y')
     meta['source_page'] = PAGE
     with open(meta_path, 'w') as f:

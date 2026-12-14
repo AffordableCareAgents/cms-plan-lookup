@@ -180,18 +180,21 @@
 
   function filtered() {
     const q = $('#q').value.trim().toLowerCase(), car = $('#carrier').value, snp = $('#snp').value,
-      ms = parseFloat($('#minstar').value), zero = $('#zero').checked, nw = $('#newonly').checked;
+      ms = parseFloat($('#minstar').value), zero = $('#zero').checked, nw = $('#newonly').checked,
+      hotc = $('#hasotc').checked, hflex = $('#hasflex').checked, hgb = $('#hasgb').checked;
     const tf = TABS.find(t => t[0] === S.tab)[2];
     let r = S.rows.filter(p => tf(p)
       && (!q || (p.name + ' ' + p.org + ' ' + p.parent + ' ' + p.id).toLowerCase().includes(q))
       && (!car || p.parent === car)
       && (!snp || (snp === 'none' ? !p.snp : p.snp === snp))
       && (isNaN(ms) || (typeof starOf(p) === 'number' && starOf(p) >= ms))
-      && (!zero || p.prem === 0) && (!nw || p.isNew));
+      && (!zero || p.prem === 0) && (!nw || p.isNew)
+      && (!hotc || p.b?.otc) && (!hflex || p.b?.flex?.length || p.b?.food) && (!hgb || p.b?.gb));
     const so = $('#sort').value, big = 1e9;
     const key = {
       carrier: p => p.parent + '|' + p.name, name: p => p.name,
       prem: p => p.prem ?? big, moop: p => moopNum(p.moop) ?? big, star: p => -(typeof starOf(p) === 'number' ? starOf(p) : -1),
+      otc: p => -otcYear(p), flex: p => -flexYear(p), dental: p => -dentalMax(p.b?.den), gb: p => -(p.b?.gb || 0),
     }[so];
     r.sort((a, b) => { const x = key(a), y = key(b); return typeof x === 'string' ? x.localeCompare(y) : x - y; });
     return r;
@@ -222,6 +225,67 @@
     return b.length ? `<div class="badges">${b.join('')}</div>` : '';
   }
 
+
+  // ---- Extra benefits from the CMS PBP Benefits file (p.b) ----
+  const PERS = { '1': '/3 yrs', '2': '/2 yrs', '3': '/yr', '4': '/6 mo', '5': '/qtr', '6': '', '7': '/mo' };
+  const PERL = { '1': 'every 3 years', '2': 'every 2 years', '3': 'per year', '4': 'every 6 months', '5': 'per quarter', '6': 'per benefit period', '7': 'per month' };
+  const YR = { '1': 1 / 3, '2': .5, '3': 1, '4': 2, '5': 4, '6': 1, '7': 12 };
+  const amt = (a, per) => fmt$(Math.round(a * 100) / 100) + (PERS[per] ?? '');
+  const yearly = (a, per) => a ? a * (YR[per] ?? 1) : 0;
+  const otcGroup = b => (b.flex || []).find(g => g.cats.includes('OTC items'));
+  const otcYear = p => { const b = p.b || {}; if (b.otc?.amt) return yearly(b.otc.amt, b.otc.per); const g = b.otc?.inflex && otcGroup(b); return g ? yearly(g.amt, g.per) : 0; };
+  const flexTop = b => (b.flex || []).slice().sort((x, y) => yearly(y.amt, y.per) - yearly(x.amt, x.per))[0];
+  const flexYear = p => { const g = flexTop(p.b || {}); return g ? yearly(g.amt, g.per) : 0; };
+  const dentalMax = d => d ? Math.max(d.cma ? yearly(d.cma, d.cmp) : 0, d.pva ? yearly(d.pva, d.pvp) : 0) : 0;
+  const tierTxt = t => t[2] || t[3];
+  const catList = cats => cats.length > 3 ? cats.slice(0, 3).join(', ') + ` +${cats.length - 3} more` : cats.join(', ');
+  function benTiles(p) {
+    const b = p.b || {}, T = [], tile = (cls, k, v, sub, title) => `<div class="bt ${cls}${v ? '' : ' off'}"${title ? ` title="${esc(title)}"` : ''}><div class="bt-k">${k}</div><div class="bt-v">${v || 'None listed'}</div>${sub ? `<div class="bt-s">${sub}</div>` : ''}</div>`;
+    if (p.cat !== 'PDP') {
+      const o = b.otc, og = o && otcGroup(b);
+      T.push(tile('t-otc', 'OTC', o ? (o.amt ? amt(o.amt, o.per) : og ? amt(og.amt, og.per) : 'Included') : '',
+        o ? (o.inflex ? 'Shared flex allowance' : o.roll === 1 ? 'Rolls over' : (o.m || []).join(' / ')) : ''));
+      const g = flexTop(b), n = (b.flex || []).length;
+      T.push(tile('t-flex', 'Flex card', g ? amt(g.amt, g.per) : b.food ? amt(b.food.amt, b.food.per) : '',
+        g ? esc(catList(g.cats)) + (n > 1 ? ` · ${n} allowances` : '') + (g.ss ? ' · <span class="ss">If eligible*</span>' : '') : b.food ? 'Healthy food · <span class="ss">If eligible*</span>' : '', g ? g.n : ''));
+      const d = b.den;
+      T.push(tile('t-den', 'Dental', d ? (d.cma ? amt(d.cma, d.cmp) : d.pva ? amt(d.pva, d.pvp) : 'Covered') : '',
+        d ? (d.cma ? 'Comprehensive' + (d.pva ? ` · ${amt(d.pva, d.pvp)} preventive` : '') : d.pva ? (d.shared ? 'Preventive + comprehensive' : 'Preventive') : (d.cm ? 'Preventive + comprehensive' : 'Preventive') + ' · no $ max listed') : ''));
+      const v = b.vis;
+      T.push(tile('t-vis', 'Vision', v ? (v.ewa ? amt(v.ewa, v.ewp) : v.ew ? 'Eyewear covered' : v.ex ? 'Exam only' : 'Covered') : '',
+        v ? [v.ewa ? 'Eyewear' : '', v.ex ? 'Exam covered' : ''].filter(Boolean).join(' · ') : ''));
+    }
+    if (p.partd === 'Yes') {
+      const tiers = (b.rx || []).slice(0, 3);
+      T.push(tile('t-rx', 'Rx', 'Deductible ' + fmt$(p.ded),
+        tiers.length ? tiers.map(t => `T${t[0]} ${esc(tierTxt(t))}`).join(' · ') : b.rxstd ? 'Standard: 25% after deductible' : 'See plan formulary'));
+    } else if (p.cat !== 'PDP') T.push(tile('t-rx', 'Rx', '', 'No Part D drug coverage'));
+    if (b.gb) T.push(tile('t-gb', 'Part B giveback', fmt$(b.gb) + '/mo', 'Lowers Part B premium'));
+    return `<div class="bstrip">${T.join('')}</div>`;
+  }
+  function benDetail(p) {
+    const b = p.b; if (!b) return '';
+    const L = [];
+    const o = b.otc;
+    if (o) L.push(['OTC', (o.amt ? amt(o.amt, o.per).replace(/\/(\w+)/, ' ' + PERL[o.per]) : 'Included') + (o.inflex ? ' · also part of a combined allowance below' : '') + (o.m?.length ? ` · via ${o.m.join(', ').toLowerCase()}` : '') + (o.roll === 1 ? ' · unused amount rolls over' : o.roll === 0 ? ' · no rollover' : '')]);
+    (b.flex || []).forEach(g => L.push([esc(g.n), `${fmt$(g.amt)} ${PERL[g.per] || ''} for ${esc(g.cats.join(', '))}${g.m?.length ? ` · via ${g.m.join(', ').toLowerCase()}` : ''}${g.ss ? ' · <span class="ss">some items need a qualifying chronic condition*</span>' : ''}`, 1]));
+    if (b.food) L.push(['Healthy food', `${fmt$(b.food.amt)} ${PERL[b.food.per] || ''} · <span class="ss">needs a qualifying chronic condition*</span>`, 1]);
+    if (b.gb) L.push(['Part B giveback', `Lowers the Part B premium by up to ${fmt$(b.gb)}/month`]);
+    const d = b.den;
+    L.push(['Dental', d ? [d.pv ? 'Preventive covered' : '', d.cm ? 'Comprehensive covered' : '', d.pva ? `${d.shared ? 'combined' : 'preventive'} max ${fmt$(d.pva)} ${PERL[d.pvp] || ''}` : '', d.cma ? `comprehensive max ${fmt$(d.cma)} ${PERL[d.cmp] || ''}` : '', !d.pva && !d.cma ? 'no dollar max in CMS file' : ''].filter(Boolean).join(' · ') : 'No supplemental dental listed']);
+    const v = b.vis;
+    L.push(['Vision', v ? [v.ex ? 'Routine eye exam covered' : '', v.ewa ? `eyewear up to ${fmt$(v.ewa)} ${PERL[v.ewp] || ''}` : v.ew ? 'eyewear covered' : ''].filter(Boolean).join(' · ') : 'No supplemental vision listed']);
+    let rx = '';
+    if (p.partd === 'Yes') {
+      rx = b.rx?.length ? `<table class="rxt"><thead><tr><th>Tier</th><th>Drug tier</th><th class="num">30-day retail</th></tr></thead><tbody>${b.rx.map(t => `<tr><td>${t[0]}</td><td>${esc(t[1])}</td><td class="num">${esc(t[2] || t[3])}${!t[2] && t[3] ? ' <small>preferred</small>' : ''}</td></tr>`).join('')}</tbody></table>`
+        : `<p class="porg">${b.rxstd ? 'Standard Part D design: 25% coinsurance after the deductible.' : 'Tier cost sharing not listed in the CMS file. Check the plan formulary.'}</p>`;
+      rx = `<h4 class="dh">Prescription drugs · deductible ${fmt$(p.ded)}</h4>` + rx;
+    }
+    const hasSS = L.some(x => x[2]);
+    return `<h4 class="dh">Extra benefits</h4><dl class="kv ben">${L.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${rx}
+      <p class="porg fine">${hasSS ? '*Special Supplemental Benefits for the Chronically Ill (SSBCI): only members with a qualifying condition can use these. ' : ''}From the CMS PBP Benefits ${esc(S.meta?.pbp?.files_dated ? 'file dated ' + S.meta.pbp.files_dated : '2027 file')}. Confirm amounts with the carrier's Summary of Benefits before quoting.</p>`;
+  }
+
   function render() {
     const r = filtered();
     S.view = r;
@@ -235,13 +299,14 @@
         <td class="num" data-l="MOOP">${esc(p.moop ? p.moop.replace(/\.00$/, '') : '—')}</td>
         <td class="num stars" data-l="Stars">${starCell(p)}</td>
         <td class="num">${p.cat === 'PDP' ? `<button type="button" class="go" data-testid="link-plan-${p.id}">See options</button>` : `<a class="go" href="${requestUrl(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" data-testid="link-plan-${p.id}">Get benefits ↗</a>`}</td>
-      </tr>`).join('') : '<tr><td colspan="7"><div class="empty">No plans match these filters.</div></td></tr>';
+      </tr>
+      <tr class="ben-row" data-i="${i}" data-testid="row-benefits-${p.id}"><td colspan="7">${benTiles(p)}</td></tr>`).join('') : '<tr><td colspan="7"><div class="empty">No plans match these filters.</div></td></tr>';
     $('#plans tbody').querySelectorAll('tr[data-i]').forEach(tr => {
       const open = () => drawer(S.view[+tr.dataset.i]);
-      tr.onclick = open; tr.onkeydown = e => { if (e.key === 'Enter') open(); };
+      tr.onclick = open; if (tr.classList.contains('ben-row')) return; tr.onkeydown = e => { if (e.key === 'Enter') open(); };
     });
   }
-  ['#q', '#carrier', '#snp', '#minstar', '#zero', '#newonly', '#sort'].forEach(s => $(s).addEventListener('input', render));
+  ['#q', '#carrier', '#snp', '#minstar', '#zero', '#newonly', '#hasotc', '#hasflex', '#hasgb', '#sort'].forEach(s => $(s).addEventListener('input', render));
 
   function changes() {
     const el = $('#changes');
@@ -272,12 +337,13 @@
       ['Under CMS sanction', p.sanction], ['2026 status', p.prior ? `Returning · 2026 premium ${fmt$(p.prior[3])}` : 'New ID for 2027'],
     ];
     $('#drawer-body').innerHTML = `<div class="eyebrow">${esc(S.county)}, ${S.st}</div><h3 id="drawer-title">${esc(p.name)}</h3><div class="porg">${esc(p.org)}</div>${badges(p)}
-      <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      ${benDetail(p)}
+      <h4 class="dh">CMS landscape details</h4><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${p.cat === 'PDP' ? `<div class="pdp-choice"><p class="pdp-q">How would you like to continue?</p>
         <div class="pdp-btns"><a class="btn primary" href="${requestUrl(p)}" target="_blank" rel="noopener" data-testid="link-drawer-request">Connect with a specialist ↗</a>
         <a class="btn ghost" href="${mgovPlan(p.id)}" target="_blank" rel="noopener" data-testid="link-drawer-mgov">Continue to Medicare.gov ↗</a></div></div>`
       : `<a class="btn primary" href="${requestUrl(p)}" target="_blank" rel="noopener" data-testid="link-drawer-request">Get full benefits: request a call ↗</a>`}
-      <p class="porg" style="margin-top:14px">Source: CMS CY2027 Landscape file, release ${esc(S.meta?.release||'202611')}. Commission and RTS status aren't part of CMS data.</p>`;
+      <p class="porg" style="margin-top:14px">Source: CMS CY2027 Landscape file and PBP Benefits file, release ${esc(S.meta?.release||'202611')}. Commission and RTS status aren't part of CMS data.</p>`;
     $('#drawer').hidden = false; $('#drawer-close').focus();
   }
   const close = () => $('#drawer').hidden = true;
@@ -286,10 +352,16 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 
   $('#export').onclick = () => {
-    const cols = ['id', 'cat', 'parent', 'org', 'name', 'type', 'snp', 'prem', 'pcprem', 'pdprem', 'ded', 'moop', 'star', 'starC', 'starD', 'sanction', 'isNew'];
-    const head = ['Plan ID', 'Category', 'Parent Organization', 'Marketing Name', 'Plan Name', 'Plan Type', 'SNP Type', 'Monthly Premium', 'Part C Premium', 'Part D Premium', 'Part D Deductible', 'MOOP', 'Overall Stars', 'Part C Stars', 'Part D Stars', 'Sanctioned', 'New for 2027'];
+    const cols = ['id', 'cat', 'parent', 'org', 'name', 'type', 'snp', 'prem', 'pcprem', 'pdprem', 'ded', 'moop', 'star', 'starC', 'starD', 'sanction', 'isNew', 'x_otc', 'x_flex', 'x_den', 'x_vis', 'x_gb', 'x_rx'];
+    const head = ['Plan ID', 'Category', 'Parent Organization', 'Marketing Name', 'Plan Name', 'Plan Type', 'SNP Type', 'Monthly Premium', 'Part C Premium', 'Part D Premium', 'Part D Deductible', 'MOOP', 'Overall Stars', 'Part C Stars', 'Part D Stars', 'Sanctioned', 'New for 2027', 'OTC', 'Flex Allowance', 'Dental Max', 'Eyewear Allowance', 'Part B Giveback', 'Rx Tiers (30-day retail)'];
+    const X = p => { const b = p.b || {}, o = b.otc, og = o && otcGroup(b), d = b.den, v = b.vis;
+      return { x_otc: o ? (o.amt ? amt(o.amt, o.per) : og ? 'In flex ' + amt(og.amt, og.per) : 'Included') : '',
+        x_flex: (b.flex || []).map(g => `${g.n}: ${amt(g.amt, g.per)} (${g.cats.join('/')})${g.ss ? ' [SSBCI]' : ''}`).join('; ') + (b.food ? `${b.flex?.length ? '; ' : ''}Food: ${amt(b.food.amt, b.food.per)} [SSBCI]` : ''),
+        x_den: d ? (d.cma ? 'Comp ' + amt(d.cma, d.cmp) + (d.pva ? '; Prev ' + amt(d.pva, d.pvp) : '') : d.pva ? amt(d.pva, d.pvp) : 'Covered, no max listed') : '',
+        x_vis: v ? (v.ewa ? amt(v.ewa, v.ewp) : v.ew ? 'Covered' : 'Exam only') : '', x_gb: b.gb ? fmt$(b.gb) + '/mo' : '',
+        x_rx: p.partd === 'Yes' ? (b.rx || []).map(t => `T${t[0]} ${t[2] || t[3]}`).join('; ') || (b.rxstd ? 'Standard 25%' : '') : '' }; };
     const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const csv = [head.join(','), ...S.view.map(p => cols.map(c => q(c === 'id' ? p.id.replace(/_/g, '-') : p[c])).join(','))].join('\n');
+    const csv = [head.join(','), ...S.view.map(p => { const x = X(p); return cols.map(c => q(c === 'id' ? p.id.replace(/_/g, '-') : c.startsWith('x_') ? x[c] : p[c])).join(','); })].join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `CMS-2027-plans-${S.zip || ''}-${S.county.replace(/\W+/g, '-')}-${S.st}.csv`;

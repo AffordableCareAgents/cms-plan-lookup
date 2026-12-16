@@ -1,12 +1,12 @@
 {
- "release": "202611",
- "cms_updated": "11/01/2026",
- "rows": 130315,
+ "release": "202612",
+ "cms_updated": "12/14/2026",
+ "rows": 130285,
  "states": 56,
- "plan_state_records": 6373,
+ "plan_state_records": 6371,
  "zips": 33791,
- "source_url": "https://www.cms.gov/files/zip/cy2027-landscape-202611.zip",
- "built": "2026-11-27",
+ "source_url": "https://www.cms.gov/files/zip/cy2027-landscape-202612.zip",
+ "built": "2026-12-16",
  "history": [
   {
    "release": "202611",
@@ -19,18 +19,24 @@
    "cms_updated": "11/01/2026",
    "built": "2026-11-27",
    "previous": "202611"
+  },
+  {
+   "release": "202612",
+   "cms_updated": "12/14/2026",
+   "built": "2026-12-16",
+   "previous": "202611"
   }
  ],
- "checked": "12/14/2026",
+ "checked": "12/16/2026",
  "source_page": "https://www.cms.gov/medicare/coverage/prescription-drug-coverage",
  "pbp": {
   "changelog": "May 22, 2026",
   "files_dated": "10/01/2026",
   "url": "https://www.cms.gov/files/zip/pbp-benefits-2027.zip",
   "plans": 7688,
-  "built": "2026-12-14",
-  "matched": 6373,
-  "records": 6373,
+  "built": "2026-12-16",
+  "matched": 6371,
+  "records": 6371,
   "page": "https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-advantagepart-d-contract-and-enrollment-data/benefits-data/pbp-benefits-2027"
  }
 }

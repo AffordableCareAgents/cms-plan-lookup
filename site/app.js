@@ -189,7 +189,7 @@
       && (!snp || (snp === 'none' ? !p.snp : p.snp === snp))
       && (isNaN(ms) || (typeof starOf(p) === 'number' && starOf(p) >= ms))
       && (!zero || p.prem === 0) && (!nw || p.isNew)
-      && (!hotc || p.b?.otc) && (!hflex || p.b?.flex?.length || p.b?.food) && (!hgb || p.b?.gb));
+      && (!hotc || p.b?.otc) && (!hflex || flexX(p.b || {}).length) && (!hgb || p.b?.gb));
     const so = $('#sort').value, big = 1e9;
     const key = {
       carrier: p => p.parent + '|' + p.name, name: p => p.name,
@@ -232,22 +232,33 @@
   const YR = { '1': 1 / 3, '2': .5, '3': 1, '4': 2, '5': 4, '6': 1, '7': 12 };
   const amt = (a, per) => fmt$(Math.round(a * 100) / 100) + (PERS[per] ?? '');
   const yearly = (a, per) => a ? a * (YR[per] ?? 1) : 0;
-  const otcGroup = b => (b.flex || []).find(g => g.cats.includes('OTC items'));
-  const otcYear = p => { const b = p.b || {}; if (b.otc?.amt) return yearly(b.otc.amt, b.otc.per); const g = b.otc?.inflex && otcGroup(b); return g ? yearly(g.amt, g.per) : 0; };
-  const flexTop = b => (b.flex || []).slice().sort((x, y) => yearly(y.amt, y.per) - yearly(x.amt, x.per))[0];
-  const flexYear = p => { const g = flexTop(p.b || {}); return g ? yearly(g.amt, g.per) : 0; };
+  // OTC wallet and flex/extra cards are kept apart: 'up' items are the same OTC money opened to more categories
+  // for members who qualify; only genuinely separate money counts as a flex card.
+  const otcPlus = b => (b.pk || []).filter(k => !k.up && k.otc && k.pre.length);
+  const upgrade = b => (b.flex || []).find(g => g.up) || (b.pk || []).find(k => k.up);
+  const flexX = b => [...(b.flex || []).filter(g => !g.up).map(g => ({ ...g, elig: g.ss ? ['qualifying condition'] : [] })),
+    ...(b.food ? [{ n: 'Healthy food allowance', amt: b.food.amt, per: b.food.per, cats: ['groceries/healthy food'], m: [], elig: ['qualifying condition'] }] : []),
+    ...(b.pk || []).filter(k => !k.up && !(k.otc && k.pre.length)).map(k => ({ ...k, n: pkName(k), elig: [...(k.t === 'SSBCI' ? ['qualifying condition'] : []), ...k.pre] }))]
+    .sort((x, y) => yearly(y.amt, y.per) - yearly(x.amt, x.per));
+  const pkName = k => /^(ssbci|uf)?\s*(pkg|package)?\s*\d*$/i.test(k.n.trim()) || !k.n ? (k.pre.includes('High Value PCP') ? 'High Value PCP wallet' : k.t === 'SSBCI' ? 'Chronic-condition allowance' : 'Targeted allowance') : k.n;
+  const eligTxt = e => e.length ? 'Needs ' + e.join(' + ') : '';
+  const otcYear = p => { const o = p.b?.otc; return o?.amt ? yearly(o.amt, o.per) : 0; };
+  const flexYear = p => { const g = flexX(p.b || {})[0]; return g ? yearly(g.amt, g.per) : 0; };
   const dentalMax = d => d ? Math.max(d.cma ? yearly(d.cma, d.cmp) : 0, d.pva ? yearly(d.pva, d.pvp) : 0) : 0;
   const tierTxt = t => t[2] || t[3];
   const catList = cats => cats.length > 3 ? cats.slice(0, 3).join(', ') + ` +${cats.length - 3} more` : cats.join(', ');
   function benTiles(p) {
     const b = p.b || {}, T = [], tile = (cls, k, v, sub, title) => `<div class="bt ${cls}${v ? '' : ' off'}"${title ? ` title="${esc(title)}"` : ''}><div class="bt-k">${k}</div><div class="bt-v">${v || 'None listed'}</div>${sub ? `<div class="bt-s">${sub}</div>` : ''}</div>`;
     if (p.cat !== 'PDP') {
-      const o = b.otc, og = o && otcGroup(b);
-      T.push(tile('t-otc', 'OTC', o ? (o.amt ? amt(o.amt, o.per) : og ? amt(og.amt, og.per) : 'Included') : '',
-        o ? (o.inflex ? 'Shared flex allowance' : o.roll === 1 ? 'Rolls over' : (o.m || []).join(' / ')) : ''));
-      const g = flexTop(b), n = (b.flex || []).length;
-      T.push(tile('t-flex', 'Flex card', g ? amt(g.amt, g.per) : b.food ? amt(b.food.amt, b.food.per) : '',
-        g ? esc(catList(g.cats)) + (n > 1 ? ` · ${n} allowances` : '') + (g.ss ? ' · <span class="ss">If eligible*</span>' : '') : b.food ? 'Healthy food · <span class="ss">If eligible*</span>' : '', g ? g.n : ''));
+      const o = b.otc, op = otcPlus(b), up = upgrade(b), fx = flexX(b);
+      T.push(tile('t-otc', 'OTC', o ? (o.amt ? amt(o.amt, o.per) : o.inflex ? 'On flex card' : 'Included') : '',
+        o ? (op.length ? op.map(k => `<b class="plus">+${amt(k.amt, k.per)}</b> with ${esc(k.pre.join(' + '))}*`).join('<br>')
+          : up && o.amt ? 'Can cover groceries & more <span class="ss">if eligible*</span>'
+          : o.roll === 1 ? 'Unused amount rolls over' : (o.m || []).join(' / ')) : ''));
+      const g = fx[0];
+      T.push(tile('t-flex', 'Flex card', g ? amt(g.amt, g.per) : '',
+        g ? esc(catList(g.cats)) + (fx.length > 1 ? ` · ${fx.length} allowances` : '') + (g.elig.length ? ` · <span class="ss">${esc(eligTxt(g.elig))}*</span>` : '')
+          : up && o?.amt ? 'No separate card; OTC can expand if eligible*' : '', g ? g.n : ''));
       const d = b.den;
       T.push(tile('t-den', 'Dental', d ? (d.cma ? amt(d.cma, d.cmp) : d.pva ? amt(d.pva, d.pvp) : 'Covered') : '',
         d ? (d.cma ? 'Comprehensive' + (d.pva ? ` · ${amt(d.pva, d.pvp)} preventive` : '') : d.pva ? (d.shared ? 'Preventive + comprehensive' : 'Preventive') : (d.cm ? 'Preventive + comprehensive' : 'Preventive') + ' · no $ max listed') : ''));
@@ -266,10 +277,11 @@
   function benDetail(p) {
     const b = p.b; if (!b) return '';
     const L = [];
-    const o = b.otc;
-    if (o) L.push(['OTC', (o.amt ? amt(o.amt, o.per).replace(/\/(\w+)/, ' ' + PERL[o.per]) : 'Included') + (o.inflex ? ' · also part of a combined allowance below' : '') + (o.m?.length ? ` · via ${o.m.join(', ').toLowerCase()}` : '') + (o.roll === 1 ? ' · unused amount rolls over' : o.roll === 0 ? ' · no rollover' : '')]);
-    (b.flex || []).forEach(g => L.push([esc(g.n), `${fmt$(g.amt)} ${PERL[g.per] || ''} for ${esc(g.cats.join(', '))}${g.m?.length ? ` · via ${g.m.join(', ').toLowerCase()}` : ''}${g.ss ? ' · <span class="ss">some items need a qualifying chronic condition*</span>' : ''}`, 1]));
-    if (b.food) L.push(['Healthy food', `${fmt$(b.food.amt)} ${PERL[b.food.per] || ''} · <span class="ss">needs a qualifying chronic condition*</span>`, 1]);
+    const o = b.otc, up = upgrade(b);
+    if (o) L.push(['OTC', (o.amt ? `${fmt$(o.amt)} ${PERL[o.per] || ''}` : o.inflex ? 'Paid from the combined flex card below' : 'Included') + (o.m?.length ? ` · via ${o.m.join(', ').toLowerCase()}` : '') + (o.roll === 1 ? ' · unused amount rolls over' : o.roll === 0 ? ' · no rollover' : '')
+      + (up && o.amt ? ` · <span class="ss">if eligible, the same ${fmt$(o.amt)} can also be used for ${esc(up.cats.filter(c => c !== 'OTC items').join(', '))}*</span> (no extra money)` : '')]);
+    otcPlus(b).forEach(k => L.push([esc(pkName(k)), `<b class="plus">+${fmt$(k.amt)} ${PERL[k.per] || ''}</b> extra for ${esc(k.cats.join(', '))} · <span class="ss">${esc(eligTxt([...(k.t === 'SSBCI' ? ['qualifying condition'] : []), ...k.pre]))}*</span>`, 1]));
+    flexX(b).forEach(g => L.push([esc(g.n), `${fmt$(g.amt)} ${PERL[g.per] || ''} for ${esc(g.cats.join(', '))}${g.m?.length ? ` · via ${g.m.join(', ').toLowerCase()}` : ''}${g.elig.length ? ` · <span class="ss">${esc(eligTxt(g.elig))}*</span>` : ''}`, g.elig.length]));
     if (b.gb) L.push(['Part B giveback', `Lowers the Part B premium by up to ${fmt$(b.gb)}/month`]);
     const d = b.den;
     L.push(['Dental', d ? [d.pv ? 'Preventive covered' : '', d.cm ? 'Comprehensive covered' : '', d.pva ? `${d.shared ? 'combined' : 'preventive'} max ${fmt$(d.pva)} ${PERL[d.pvp] || ''}` : '', d.cma ? `comprehensive max ${fmt$(d.cma)} ${PERL[d.cmp] || ''}` : '', !d.pva && !d.cma ? 'no dollar max in CMS file' : ''].filter(Boolean).join(' · ') : 'No supplemental dental listed']);
@@ -283,7 +295,7 @@
     }
     const hasSS = L.some(x => x[2]);
     return `<h4 class="dh">Extra benefits</h4><dl class="kv ben">${L.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${rx}
-      <p class="porg fine">${hasSS ? '*Special Supplemental Benefits for the Chronically Ill (SSBCI): only members with a qualifying condition can use these. ' : ''}From the CMS PBP Benefits ${esc(S.meta?.pbp?.files_dated ? 'file dated ' + S.meta.pbp.files_dated : '2027 file')}. Confirm amounts with the carrier's Summary of Benefits before quoting.</p>`;
+      <p class="porg fine">${hasSS ? '*Special Supplemental Benefits for the Chronically Ill (SSBCI) and similar targeted benefits: only members who meet the condition shown (for example a qualifying chronic condition or choosing a High Value PCP) get these. ' : ''}From the CMS PBP Benefits ${esc(S.meta?.pbp?.files_dated ? 'file dated ' + S.meta.pbp.files_dated : '2027 file')}. Confirm amounts with the carrier's Summary of Benefits before quoting.</p>`;
   }
 
   function render() {
@@ -354,9 +366,9 @@
   $('#export').onclick = () => {
     const cols = ['id', 'cat', 'parent', 'org', 'name', 'type', 'snp', 'prem', 'pcprem', 'pdprem', 'ded', 'moop', 'star', 'starC', 'starD', 'sanction', 'isNew', 'x_otc', 'x_flex', 'x_den', 'x_vis', 'x_gb', 'x_rx'];
     const head = ['Plan ID', 'Category', 'Parent Organization', 'Marketing Name', 'Plan Name', 'Plan Type', 'SNP Type', 'Monthly Premium', 'Part C Premium', 'Part D Premium', 'Part D Deductible', 'MOOP', 'Overall Stars', 'Part C Stars', 'Part D Stars', 'Sanctioned', 'New for 2027', 'OTC', 'Flex Allowance', 'Dental Max', 'Eyewear Allowance', 'Part B Giveback', 'Rx Tiers (30-day retail)'];
-    const X = p => { const b = p.b || {}, o = b.otc, og = o && otcGroup(b), d = b.den, v = b.vis;
-      return { x_otc: o ? (o.amt ? amt(o.amt, o.per) : og ? 'In flex ' + amt(og.amt, og.per) : 'Included') : '',
-        x_flex: (b.flex || []).map(g => `${g.n}: ${amt(g.amt, g.per)} (${g.cats.join('/')})${g.ss ? ' [SSBCI]' : ''}`).join('; ') + (b.food ? `${b.flex?.length ? '; ' : ''}Food: ${amt(b.food.amt, b.food.per)} [SSBCI]` : ''),
+    const X = p => { const b = p.b || {}, o = b.otc, d = b.den, v = b.vis;
+      return { x_otc: o ? (o.amt ? amt(o.amt, o.per) : o.inflex ? 'On flex card' : 'Included') + otcPlus(b).map(k => ` +${amt(k.amt, k.per)} with ${k.pre.join(' + ')}`).join('') : '',
+        x_flex: flexX(b).map(g => `${g.n}: ${amt(g.amt, g.per)} (${g.cats.join('/')})${g.elig.length ? ' [' + eligTxt(g.elig) + ']' : ''}`).join('; '),
         x_den: d ? (d.cma ? 'Comp ' + amt(d.cma, d.cmp) + (d.pva ? '; Prev ' + amt(d.pva, d.pvp) : '') : d.pva ? amt(d.pva, d.pvp) : 'Covered, no max listed') : '',
         x_vis: v ? (v.ewa ? amt(v.ewa, v.ewp) : v.ew ? 'Covered' : 'Exam only') : '', x_gb: b.gb ? fmt$(b.gb) + '/mo' : '',
         x_rx: p.partd === 'Yes' ? (b.rx || []).map(t => `T${t[0]} ${t[2] || t[3]}`).join('; ') || (b.rxstd ? 'Standard 25%' : '') : '' }; };

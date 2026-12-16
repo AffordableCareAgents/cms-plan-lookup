@@ -88,6 +88,26 @@ def build(raw):
         if a:
             get(r['bid_id'])['food'] = {'amt': a, 'per': r.get('pbp_b13i_fd_maxplan_per', '')}
 
+    # Extra allowance packages (19b): SSBCI and MA Uniform Flexibility packages that add card money for members who
+    # qualify, e.g. Aetna's Extra Supports High Value Provider (HVP) wallet for members who pick a High Value PCP.
+    PRE = ['Other requirement', 'High Value PCP', 'Care management program']
+    for r in rows(zf, 'pbp_b19b_model_test_vbid_uf'):
+        a = num(r.get('pbp_b19b_agg_amt'))
+        if not a:
+            continue
+        codes = [c for c in (r.get('pbp_b19b_agg_nmc_bendesc_cats') or '').split(';') if c]
+        labs = []
+        for c in codes:
+            l = label(c)
+            if l and l not in labs: labs.append(l)
+        pre = [PRE[i] for i, c in enumerate(r.get('pbp_b19b_add_prereq') or '') if c == '1' and i < len(PRE)]
+        if pre == ['Other requirement'] and r.get('pbp_b19b_add_prereq_d'):
+            pre = [r['pbp_b19b_add_prereq_d'][:80]]
+        t = 'SSBCI' if r.get('pbp_b19b_package_type') == '3' else 'UF'
+        get(r['bid_id']).setdefault('pk', []).append({'n': r.get('pbp_b19b_package_name') or '', 't': t, 'amt': a,
+            'per': r.get('pbp_b19b_agg_period', ''), 'cats': labs, 'otc': 1 if '13b' in codes else 0, 'pre': pre,
+            'm': modes(r.get('pbp_b19b_agg_mode'))})
+
     # Dental (16b preventive, 16c comprehensive)
     for r in rows(zf, 'pbp_b16_dental'):
         pv = any(r.get(k) for k in r if k.startswith('pbp_b16b_bendesc_') and k.endswith('_amo'))
@@ -155,9 +175,20 @@ def build(raw):
                 b['den']['inflex'] = 1
             if any(c.startswith('17') for c in g['codes']) and 'vis' in b:
                 b['vis']['inflex'] = 1
-            flex.append({k: g[k] for k in ('n', 'amt', 'per', 'cats', 'm', 'ss')})
+            f = {k: g[k] for k in ('n', 'amt', 'per', 'cats', 'm', 'ss')}
+            if '13b' in g['codes'] and o is not None and o.get('amt') == g['amt'] and o.get('per') == g['per']:
+                f['up'] = 1  # same money as the OTC wallet, just usable on more categories (not an extra card)
+            flex.append(f)
         if flex:
             b['flex'] = flex
+        # a package with no extra requirement and the same amount as an existing allowance is that allowance's
+        # chronic-condition upgrade, not new money
+        o = b.get('otc') or {}
+        for p in b.get('pk', []):
+            if not p['pre'] and ((o.get('amt') == p['amt'] and o.get('per') == p['per'])
+                                 or any(g['amt'] == p['amt'] and g['per'] == p['per'] for g in flex)
+                                 or (b.get('food') or {}).get('amt') == p['amt'] and (b.get('food') or {}).get('per') == p['per']):
+                p['up'] = 1
         out[bid] = b
     return out
 
